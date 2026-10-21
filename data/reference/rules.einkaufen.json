@@ -11,7 +11,8 @@
         "transaction_type": "Debit",
         "transaction_type_detail": null,
         "services": [
-          "Card Purchase"
+          "Card Purchase",
+          "Twint"
         ],
         "providers": [],
         "notification_filters": {
@@ -26,7 +27,8 @@
             "CONFISEUR",
             "METZGEREI",
             "BRAUEREI",
-            "BECK"
+            "BECK",
+            "BROT&SO"
           ],
           "locations": [],
           "include_keywords": [],
