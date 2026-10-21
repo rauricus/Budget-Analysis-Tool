@@ -260,13 +260,17 @@ These are the things a change must not quietly break.
 
 ## Skills
 
-`.agents/skills/` holds three skills covering the iteration loop, each expecting this file
-and `README.md` to be read first, and each deliberately handling exactly one warning per
-run:
+`.agents/skills/` holds four skills covering the iteration loop, each expecting this file
+and `README.md` to be read first. Three deliberately handle exactly one warning per run:
 
 - `handle-no-notification-parser-warnings` — a notification text no parser claims.
 - `fix-uncategorized-transactions` / `update-rules-to-categorise-additional-entry` — a
   parsed transaction no rule claims; the second also decides base vs. private rule set.
+
+The fourth is the loop around them:
+
+- `import-new-month` — a new export in a dataset's `input/`: doctor, the warning skills,
+  review questions and `reviewed_until`, overrides for one-off cases, regenerated reports.
 
 Order matters: parser warnings first, rule warnings only once the input parses.
 

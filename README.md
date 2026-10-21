@@ -814,7 +814,8 @@ The structured export uses these columns:
 7. Run `uv run python doctor.py <run_dir>` and work through its list: open review questions, rules that never match or never win, overrides that no longer fit.
 8. Repeat until categorization quality is acceptable, then run `analyze_by_category.py`.
 
-Three skills in `.agents/skills/` support this loop: `fix-uncategorized-transactions`,
+Four skills in `.agents/skills/` support this loop: `import-new-month` runs it for a whole new
+export and uses the other three one warning at a time: `fix-uncategorized-transactions`,
 `update-rules-to-categorise-additional-entry`, and `handle-no-notification-parser-warnings`.
 
 ### Versioning private data

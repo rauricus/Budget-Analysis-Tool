@@ -20,10 +20,11 @@ Nothing scheduled; the first item under Next is the one to pick up.
 
 ### 1. Monthly routine
 
-- The budgeting workflow documented in `README.md`: import, categorize, doctor, report,
-  review.
-- Optional skill `/monthly-budget-review` running those steps and summarizing the variances
-  per group; once item 8 exists, it ends with the review report and its analysis.
+- The import half is done: `README.md` documents the workflow and the `import-new-month`
+  skill runs it for a new export (categorize, doctor, review questions, regenerated reports).
+- Optional skill `/monthly-budget-review` for the other half: run the budget report and
+  summarize the variances per group; once future idea A exists, it ends with the review
+  report and its analysis.
 - Budget targets revisited at a fixed cadence (quarterly, say) rather than edited ad hoc.
 
 ### 2. Tags on rules
@@ -50,7 +51,7 @@ survives a rule being split or renamed.
 
 Spending that is **one-off individually but recurring as a class** (furniture, appliances)
 needs a marking per transaction when no rule can tell it apart: not a target but a
-provision — a monthly rate into a pot, sized from history. Tags (item 1) cover the cases a
+provision — a monthly rate into a pot, sized from history. Tags (item 2) cover the cases a
 rule can recognize; the marking covers the rest. (Spending offset by a matching inflow, such
 as reimbursed expenses, is handled by a rule split with a review question and an override
 where the default does not fit.)
@@ -82,7 +83,7 @@ the weaker alternative: the suffix is a position that shifts when the rule's par
 ## Maybe
 
 These are earlier ideas. I tend to get away from them because I believe that a set of powerful,
-maybe more technical tools together with AI evalution and consulting skills, which maybe also
+maybe more technical tools together with AI evaluation and consulting skills, which maybe also
 generate a report, are more powerful for BAT.
 
 ### 1. Budget in the Excel report
@@ -103,7 +104,7 @@ manual review, never applied automatically:
 - categories present in only a few months proposed as `yearly`;
 - fixed costs detected from recurring standing orders and direct debits;
 - groups carried over from the current budget;
-- marked one-off spending (item 2) left out of the derivation;
+- marked one-off spending (item 3 under Later) left out of the derivation;
 - more than one year of history, by reading several year datasets.
 
 ## Future Ideas
