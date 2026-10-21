@@ -18,16 +18,7 @@ Nothing scheduled; the first item under Next is the one to pick up.
 
 ## Next
 
-### 1. Monthly routine
-
-- The import half is done: `README.md` documents the workflow and the `import-new-month`
-  skill runs it for a new export (categorize, doctor, review questions, regenerated reports).
-- Optional skill `/monthly-budget-review` for the other half: run the budget report and
-  summarize the variances per group; once future idea A exists, it ends with the review
-  report and its analysis.
-- Budget targets revisited at a fixed cadence (quarterly, say) rather than edited ad hoc.
-
-### 2. Tags on rules
+### 1. Tags on rules
 
 Discretionary spending often cuts across the category tree: digital subscriptions sit next to
 the phone bill in one subcategory, devices sit in household goods, a subscription exists in
@@ -47,11 +38,11 @@ survives a rule being split or renamed.
 
 ## Later
 
-### 3. Mark special spending
+### 2. Mark special spending
 
 Spending that is **one-off individually but recurring as a class** (furniture, appliances)
 needs a marking per transaction when no rule can tell it apart: not a target but a
-provision — a monthly rate into a pot, sized from history. Tags (item 2) cover the cases a
+provision — a monthly rate into a pot, sized from history. Tags (item 1) cover the cases a
 rule can recognize; the marking covers the rest. (Spending offset by a matching inflow, such
 as reimbursed expenses, is handled by a rule split with a review question and an override
 where the default does not fit.)
@@ -59,12 +50,12 @@ where the default does not fit.)
 The marking lives in its own `{TX-id: {...}}` file next to `transaction_overrides.json`,
 using the same ID-remap helper.
 
-### 4. Due dates for reserves
+### 3. Due dates for reserves
 
 A tax bill due in a given month should not read as an overdrawn pot until the year catches
 up. A reserve may name its due months; the pot is compared against what is due by then.
 
-### 5. Trips from a trip file
+### 4. Trips from a trip file
 
 A trip needs two to four rules today (country marker, prepayment window, places), and cash
 withdrawn during the trip still lands in finance. A `trips.json` with name, period and
@@ -72,7 +63,7 @@ country generates those rules and assigns cash withdrawals within the period to 
 
 See also the "declarative year planning" ideas below.
 
-### 6. Override only the remainder of a rule split
+### 5. Override only the remainder of a rule split
 
 An override `split` replaces a rule's whole split, so a payday that departs from the
 default repeats the wage and the Familienzulage. If that proves annoying, an override field
@@ -104,7 +95,7 @@ manual review, never applied automatically:
 - categories present in only a few months proposed as `yearly`;
 - fixed costs detected from recurring standing orders and direct debits;
 - groups carried over from the current budget;
-- marked one-off spending (item 3 under Later) left out of the derivation;
+- marked one-off spending (item 2 under Later) left out of the derivation;
 - more than one year of history, by reading several year datasets.
 
 ## Future Ideas
@@ -139,6 +130,10 @@ offline; the skill runs in the agent session.
 
 The report without the analysis is the MVP; the skill follows once the `report.json`
 format has settled.
+
+`monthly-budget-review` is the manual precursor: it reads the console output of the tools and
+writes a markdown review next to the data. This idea replaces its reading of console text with
+`report.json` and adds the printable page.
 
 ### B. Declarative year planning and generated rules/budget
 

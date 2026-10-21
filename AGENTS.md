@@ -260,19 +260,23 @@ These are the things a change must not quietly break.
 
 ## Skills
 
-`.agents/skills/` holds four skills covering the iteration loop, each expecting this file
+`.agents/skills/` holds five skills covering the iteration loop, each expecting this file
 and `README.md` to be read first. Three deliberately handle exactly one warning per run:
 
 - `handle-no-notification-parser-warnings` — a notification text no parser claims.
 - `fix-uncategorized-transactions` / `update-rules-to-categorise-additional-entry` — a
   parsed transaction no rule claims; the second also decides base vs. private rule set.
 
-The fourth is the loop around them:
+The fourth is the loop around them, the fifth comes after it:
 
 - `import-new-month` — a new export in a dataset's `input/`: doctor, the warning skills,
   review questions and `reviewed_until`, overrides for one-off cases, regenerated reports.
+- `monthly-budget-review` — the budget against the actuals of a clean dataset: explains the
+  variances, writes a review into the dataset and proposes target changes; it never edits a
+  budget file.
 
-Order matters: parser warnings first, rule warnings only once the input parses.
+Order matters: parser warnings first, rule warnings only once the input parses, the budget
+review only once the dataset is clean.
 
 The skills hard-code warning strings, file paths and rule field names. When one of those
 changes, update the skills in the same commit.
