@@ -7,7 +7,7 @@ What the tool does today and where its known limits are. Next steps: [ROADMAP.md
 | Area | State |
 |---|---|
 | Import | PostFinance CSV, German column layout |
-| Parsing | 15 notification parsers, 8 normalized service types |
+| Parsing | 16 notification parsers, 8 normalized service types |
 | Transaction IDs | Stable fingerprint registry per dataset |
 | Rules | Priority matching; service, provider, merchant, location, counterparty, IBAN, keyword, validity-window and exact-amount filters; overlays on a base rule set; rules split over any number of `rules.<topic>.json` files; shared rule directories included by several datasets; a rule can split every match into fixed parts and a remainder, which may be zero |
 | Overrides | Per-transaction corrections by ID, including splitting one booking into parts with their own categories; remap helper after ID changes |
@@ -17,7 +17,7 @@ What the tool does today and where its known limits are. Next steps: [ROADMAP.md
 | Budget | `budget.json` with planned income (one figure or per source: wage, Familienzulage, bonus), reserves (pots) and budget lines per category or subcategory, each in a fixed group; `budget_report.py` compares one month and the cumulated period on the console, with group subtotals, consumption and savings rate |
 | Tests | 20 modules, independent of `data/reference` and private data |
 
-Rule sets: 70 baseline rules in `data/reference`, split by topic into `rules.json` and
+Rule sets: 71 baseline rules in `data/reference`, split by topic into `rules.json` and
 `rules.<topic>.json` files; 40 in `data/example`, in a single `rules.json`.
 
 ## Known gaps

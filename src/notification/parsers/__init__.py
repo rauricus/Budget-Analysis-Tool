@@ -1,6 +1,7 @@
 """Service-specific notification parser strategies."""
 
 from notification.parsers.bank_package_fee_parser import BankPackageFeeParser
+from notification.parsers.cash_withdrawal_fee_parser import CashWithdrawalFeeParser
 from notification.parsers.cash_withdrawal_parser import CashWithdrawalParser
 from notification.parsers.card_purchase_parser import CardPurchaseParser
 from notification.parsers.efinance_purchase_parser import EFinancePurchaseParser
@@ -18,6 +19,7 @@ from notification.parsers.foreign_payment_parser import ForeignPaymentParser
 
 __all__ = [
     "BankPackageFeeParser",
+    "CashWithdrawalFeeParser",
     "CashWithdrawalParser",
     "CardPurchaseParser",
     "EFinancePurchaseParser",

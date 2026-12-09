@@ -106,6 +106,30 @@
       }
     },
     {
+      "key": "finance_3",
+      "name": "Bankgebühren: Bargeldbezug bei fremder Bank",
+      "transaction_category": "Expense",
+      "category": "Finanzen",
+      "subcategory": "Fees",
+      "priority": 5,
+      "scope": {
+        "transaction_type": "Debit",
+        "transaction_type_detail": "Cash Withdrawal Fee",
+        "services": [
+          "Fees"
+        ],
+        "providers": [],
+        "notification_filters": {
+          "merchants": [],
+          "locations": [],
+          "include_keywords": [],
+          "exclude_keywords": [],
+          "counterparties": [],
+          "counterparty_ibans": []
+        }
+      }
+    },
+    {
       "key": "savings_1",
       "name": "Kontoübertrag: Eigenes Sparkonto",
       "transaction_category": "Transfer",

@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from notification.parsers.twint_send_parser import TwintSendParser
 from notification.parsers.bank_package_fee_parser import BankPackageFeeParser
+from notification.parsers.cash_withdrawal_fee_parser import CashWithdrawalFeeParser
 from notification.parsers.cash_withdrawal_parser import CashWithdrawalParser
 from notification.parsers.card_purchase_parser import CardPurchaseParser
 from notification.parsers.efinance_purchase_parser import EFinancePurchaseParser
@@ -179,6 +180,21 @@ def test_konto_transfer_parser_for_debit_transfer_to_iban():
     assert result.merchant == "ZMITTAG 13.1."
     assert result.counterparty_iban == "CH5600000000000000000"
     assert result.reference == "ZMITTAG 13.1."
+
+
+def test_cash_withdrawal_fee_parser():
+    """CashWithdrawalFeeParser should parse the fee for a withdrawal at another bank's ATM."""
+    parser = CashWithdrawalFeeParser()
+    text = "PREIS FÜR BARGELDBEZUG AM BANCOMAT IM INLAND VOM 22.03.2025 KARTEN NR. XXXX4821 MUSTERBANK BIEL (BM) BIEL (CH)"
+
+    assert parser.supports(text), "Cash withdrawal fee parser should support the fee format"
+    assert not CashWithdrawalParser().supports(text), "The withdrawal parser must not claim the fee"
+
+    result = parser.parse(text)
+    assert result.service_type == "Fees"
+    assert result.transaction_type_detail == "Cash Withdrawal Fee"
+    assert result.card_number == "XXXX4821"
+    assert result.reference == text
 
 
 def test_bank_package_fee_parser():
@@ -427,6 +443,7 @@ if __name__ == '__main__':
     test_credit_transfer_parser_sender_credit_with_iban()
     test_konto_transfer_parser_for_debit_transfer_to_iban()
     test_bank_package_fee_parser()
+    test_cash_withdrawal_fee_parser()
     test_twint_send_parser_supports()
     test_twint_send_parser_parse()
     test_twint_send_parser_direct_supports()

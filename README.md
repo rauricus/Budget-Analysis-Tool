@@ -344,7 +344,7 @@ notification text wins, so a narrow format has to be registered before a broader
 | `Account Transfer` | `Account Transfer Auf` (outgoing), `Account Transfer Von` (incoming) |
 | `Direct Debit` | `Payment`, `Standing Order`, `Direct Debit (CH-DD)`, `Foreign Payment` |
 | `Twint` | `Send Money`, `Receive Money`, `Purchase/Service`, `Purchase/Online Shopping` |
-| `Fees` | `Bank Package Fee` |
+| `Fees` | `Bank Package Fee`, `Cash Withdrawal Fee` (withdrawal at another bank's ATM) |
 
 `scope.transaction_type_detail` is compared exactly, so these values have to be spelled as
 listed. `Account Transfer Auf` / `Account Transfer Von` carry the German direction word
