@@ -82,6 +82,12 @@ class BudgetLine:
     def ytd_variance(self) -> float:
         return self.ytd_actual - self.ytd_target
 
+    @property
+    def ytd_variance_pct(self) -> Optional[float]:
+        if self.ytd_target == 0:
+            return None
+        return self.ytd_variance / self.ytd_target * 100
+
 
 @dataclass
 class ReserveLine:
@@ -174,8 +180,86 @@ class GroupTotal:
 
 
 @dataclass
+class Totals:
+    """Several lines added up, or one measure, in the four report columns."""
+
+    target: float
+    actual: float
+    ytd_target: float
+    ytd_actual: float
+
+    @property
+    def variance(self) -> float:
+        return self.actual - self.target
+
+    @property
+    def ytd_variance(self) -> float:
+        return self.ytd_actual - self.ytd_target
+
+
+@dataclass
+class ReserveTotals(Totals):
+    """The reserves added up, with what they set aside in a full year."""
+
+    yearly_amount: float = 0.0
+
+    @property
+    def balance(self) -> float:
+        """What is left in all pots together."""
+        return self.ytd_target - self.ytd_actual
+
+
+@dataclass
+class Shares:
+    """A percentage in the four report columns; None where its base is zero."""
+
+    target: Optional[float]
+    actual: Optional[float]
+    ytd_target: Optional[float]
+    ytd_actual: Optional[float]
+
+
+def _columns(item) -> tuple:
+    """The four report columns of a line, total or measure, in print order."""
+    return (item.target, item.actual, item.ytd_target, item.ytd_actual)
+
+
+def _add_up(items: list) -> Totals:
+    """Column-wise sum of lines, in their order."""
+    return Totals(*(sum(column) for column in zip(*map(_columns, items)))) if items else Totals(0.0, 0.0, 0.0, 0.0)
+
+
+@dataclass
+class ConsumptionSummary:
+    """Consumption and savings set against the income, column by column: a target
+    against the planned income, an actual against the income received."""
+
+    consumption: GroupTotal
+    savings: GroupTotal
+    income: Totals
+
+    @property
+    def income_minus_consumption(self) -> Totals:
+        return Totals(*(inc - cons for cons, inc in zip(_columns(self.consumption), _columns(self.income))))
+
+    @property
+    def share_of_income(self) -> Shares:
+        """Consumption as a percentage of income."""
+        return Shares(*(_ratio(cons, inc) for cons, inc in zip(_columns(self.consumption), _columns(self.income))))
+
+    @property
+    def savings_rate(self) -> Shares:
+        """The savings group as a percentage of income."""
+        return Shares(*(_ratio(sav, inc) for sav, inc in zip(_columns(self.savings), _columns(self.income))))
+
+
+@dataclass
 class BudgetComparison:
-    """Result of comparing a budget against one month of actuals."""
+    """Result of comparing a budget against one month of actuals.
+
+    Every figure a report shows is a field or a property here, so the text report
+    and the JSON output render the same numbers and compute none of their own.
+    """
 
     month: str
     lines: list
@@ -184,6 +268,29 @@ class BudgetComparison:
     reserves: list = field(default_factory=list)
     availability: Optional[Availability] = None
     groups: list = field(default_factory=list)  # GroupTotal, in GROUPS order
+
+    @property
+    def line_totals(self) -> Totals:
+        return _add_up(self.lines)
+
+    @property
+    def reserve_totals(self) -> ReserveTotals:
+        return ReserveTotals(
+            *_columns(_add_up(self.reserves)),
+            yearly_amount=sum(r.yearly_amount for r in self.reserves),
+        )
+
+    @property
+    def consumption_summary(self) -> Optional[ConsumptionSummary]:
+        """Only with an income: without one there is nothing to set consumption against."""
+        a = self.availability
+        if a is None:
+            return None
+        return ConsumptionSummary(
+            consumption=consumption(self.groups),
+            savings=savings(self.groups),
+            income=Totals(a.income_target, a.income_actual, a.ytd_income_target, a.ytd_income_actual),
+        )
 
 
 def _validate_entry(entry, label: str, allowed_fields: set, path: Path) -> None:
@@ -739,43 +846,19 @@ def _format_groups(comparison: BudgetComparison) -> list:
     if any(g.group is None for g in comparison.groups):
         out.append("* zählt automatisch zum Konsum")
 
-    a = comparison.availability
-    if a is None:
+    summary = comparison.consumption_summary
+    if summary is None:
         return out
 
-    c = consumption(comparison.groups)
-    s = savings(comparison.groups)
     out.append("-" * 74)
-    columns = (
-        (c.target, a.income_target),
-        (c.actual, a.income_actual),
-        (c.ytd_target, a.ytd_income_target),
-        (c.ytd_actual, a.ytd_income_actual),
-    )
-    savings_columns = (s.target, s.actual, s.ytd_target, s.ytd_actual)
     widths = (12, 12, 14, 12)
-    out.append(
-        f"{'Konsum (ohne Sparen)':<24}"
-        + "".join(f"{_fmt(cons):>{w}}" for (cons, _), w in zip(columns, widths))
-    )
-    out.append(
-        f"{'Einkommen − Konsum':<24}"
-        + "".join(f"{_fmt(inc - cons):>{w}}" for (cons, inc), w in zip(columns, widths))
-    )
-    out.append(
-        f"{'Konsum in % Einkommen':<24}"
-        + "".join(
-            f"{_fmt_share(_ratio(cons, inc)):>{w}}"
-            for (cons, inc), w in zip(columns, widths)
-        )
-    )
-    out.append(
-        f"{'Sparquote':<24}"
-        + "".join(
-            f"{_fmt_share(_ratio(sav, inc)):>{w}}"
-            for sav, (_, inc), w in zip(savings_columns, columns, widths)
-        )
-    )
+    for label, measure, fmt in (
+        ("Konsum (ohne Sparen)", summary.consumption, _fmt),
+        ("Einkommen − Konsum", summary.income_minus_consumption, _fmt),
+        ("Konsum in % Einkommen", summary.share_of_income, _fmt_share),
+        ("Sparquote", summary.savings_rate, _fmt_share),
+    ):
+        out.append(f"{label:<24}" + "".join(f"{fmt(v):>{w}}" for v, w in zip(_columns(measure), widths)))
     return out
 
 
@@ -833,14 +916,12 @@ def format_report(comparison: BudgetComparison, source_label: str) -> str:
                 f"{_fmt(r.balance):>12}{_fmt(r.yearly_amount):>12}"
             )
         out.append("-" * 122)
+        t = comparison.reserve_totals
         out.append(
             f"{'Summe':<48}"
-            f"{_fmt(sum(r.target for r in comparison.reserves)):>12}"
-            f"{_fmt(sum(r.actual for r in comparison.reserves)):>12}"
-            f"{_fmt(sum(r.ytd_target for r in comparison.reserves)):>14}"
-            f"{_fmt(sum(r.ytd_actual for r in comparison.reserves)):>12}"
-            f"{_fmt(sum(r.balance for r in comparison.reserves)):>12}"
-            f"{_fmt(sum(r.yearly_amount for r in comparison.reserves)):>12}"
+            f"{_fmt(t.target):>12}{_fmt(t.actual):>12}"
+            f"{_fmt(t.ytd_target):>14}{_fmt(t.ytd_actual):>12}"
+            f"{_fmt(t.balance):>12}{_fmt(t.yearly_amount):>12}"
         )
 
     out.append("")
@@ -861,15 +942,12 @@ def format_report(comparison: BudgetComparison, source_label: str) -> str:
 
     if comparison.lines:
         out.append("-" * 110)
+        t = comparison.line_totals
         out.append(
             f"{'Summe':<28}"
-            f"{_fmt(sum(l.target for l in comparison.lines)):>12}"
-            f"{_fmt(sum(l.actual for l in comparison.lines)):>12}"
-            f"{_fmt(sum(l.variance for l in comparison.lines)):>12}"
+            f"{_fmt(t.target):>12}{_fmt(t.actual):>12}{_fmt(t.variance):>12}"
             f"{'':>8}"
-            f"{_fmt(sum(l.ytd_target for l in comparison.lines)):>14}"
-            f"{_fmt(sum(l.ytd_actual for l in comparison.lines)):>12}"
-            f"{_fmt(sum(l.ytd_variance for l in comparison.lines)):>12}"
+            f"{_fmt(t.ytd_target):>14}{_fmt(t.ytd_actual):>12}{_fmt(t.ytd_variance):>12}"
         )
 
     if comparison.unbudgeted:
