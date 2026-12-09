@@ -303,6 +303,30 @@ def test_equal_priority_rules_with_different_results_are_reported(tmp_path):
     }]
 
 
+def test_rules_without_identifying_filter_above_priority_1_are_reported(tmp_path):
+    run_dir = _copy_example(tmp_path)
+
+    def strip_filters(rule, priority):
+        rule["priority"] = priority
+        rule["scope"]["services"] = []
+        # Direction and exclude_keywords only narrow; they do not make the rule specific.
+        rule["scope"]["notification_filters"]["include_keywords"] = []
+        rule["scope"]["notification_filters"]["exclude_keywords"] = ["GIBT ES NICHT"]
+
+    _add_housing_copy(run_dir, "housing_emptied")
+    _add_housing_copy(run_dir, "housing_fallback")
+
+    def edit(rules, _):
+        strip_filters(rules["housing_emptied"], 5)
+        strip_filters(rules["housing_fallback"], 1)
+    _edit_rules(run_dir, edit)
+
+    report = build_doctor_report(run_dir)
+    items = report["rules_findings"]["catch_all"]
+    assert [(i["key"], i["priority"], i["transaction_type"]) for i in items] == [("housing_emptied", 5, "Debit")]
+    assert "housing_emptied  priority 5, Debit only" in _render_text_report(report)
+
+
 def _edit_budget(run_dir: Path, edit, name: str = "budget.json") -> None:
     path = run_dir / name
     data = json.loads(path.read_text(encoding="utf-8"))

@@ -164,6 +164,11 @@ The doctor categorizes the dataset in memory and reports:
   last month with data, which would mark later imports as reviewed unseen.
 - **Equal-priority ties:** transactions where the two best matching rules, from any layer,
   share a priority but differ in result, so that load order decides.
+- **Catch-all rules:** rules from any layer above priority 1 with no identifying filter —
+  no detail, service, provider, merchant, location, counterparty, IBAN, include keyword or
+  amount. Direction, validity window and `exclude_keywords` only narrow, so such a rule
+  matches on priority alone and absorbs what lower rules would claim; usually it has lost
+  its last filter in an edit. A deliberate catch-all belongs at priority 1.
 - **Overrides:** unknown IDs; a `_row` hint that does not fit its transaction (other date,
   or most of its words missing from the row), which means IDs have shifted and the override
   now hits another booking; overrides that change nothing (only what the rule already

@@ -50,8 +50,8 @@ the matched rule, its key and source file, and any override that was applied on 
 `explain_rule_match.py` is the second one — it breaks a single transaction down into the
 individual checks a rule performs and shows which one failed. `doctor.py` looks at the whole
 dataset instead: overlapping or missing input, output that no longer matches the rules,
-open review questions, uncategorized rows, rules that never match, never win or tie, and
-overrides whose `_row` no longer fits their ID. It writes nothing, so it is safe to
+open review questions, uncategorized rows, rules that never match, never win, tie or have no
+identifying filter, and overrides whose `_row` no longer fits their ID. It writes nothing, so it is safe to
 run against `data/example` and the private datasets.
 
 Never point the pipeline at `data/example` while investigating something unrelated: it
@@ -189,7 +189,8 @@ These are the things a change must not quietly break.
   `expected_any`.
 - **An empty filter is a wildcard, not a no-match.** A rule that loses its last filter
   keeps matching on priority alone and quietly absorbs transactions. When editing rules,
-  check what is left, not only what was removed.
+  check what is left, not only what was removed; `doctor.py` lists such rules above
+  priority 1.
 - **Rules are evaluated by descending priority, not by file order.** Sorting a rules file
   by key is a readability choice only.
 - **Ties between equal priorities are resolved by load order.** `sorted` is stable, so of

@@ -46,6 +46,19 @@ ROW_WORD = re.compile(r"[^\W\d_]{3,}")
 YEAR_IN_NAME = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
 # A month's income above this multiple of the planned monthly income is worth a question.
 INCOME_ABOVE_PLAN = 1.2
+# Rule fields that say which transactions a rule is about. Direction, validity window and
+# exclude_keywords only narrow a rule down, so one with nothing else claims almost anything.
+IDENTIFYING_FILTERS = (
+    "transaction_type_detail",
+    "services",
+    "providers",
+    "merchants",
+    "locations",
+    "counterparties",
+    "counterparty_ibans",
+    "include_keywords",
+    "amounts",
+)
 
 
 def _amount(txn: Transaction) -> float:
@@ -130,12 +143,31 @@ def _period_reason(rule: Rule, first: date, last: date, years: set) -> str:
     return ""
 
 
-def _rule_findings(own_rules: list[Rule], transactions, matching_map) -> dict:
+def _catch_all_rules(rules: list[Rule]) -> list[dict]:
+    """Rules above priority 1 without any identifying filter.
+
+    An empty filter is a wildcard (AGENTS.md, "Traps"): a rule that lost its last filter
+    keeps matching on priority alone and quietly absorbs whatever lower rules would have
+    claimed. Priority 1 is left out as the place for a deliberate catch-all.
+    """
+    return [
+        {
+            **_rule_label(rule),
+            "priority": rule.priority,
+            "transaction_type": rule.transaction_type or "",
+        }
+        for rule in rules
+        if rule.priority > 1 and not any(getattr(rule, name) for name in IDENTIFYING_FILTERS)
+    ]
+
+
+def _rule_findings(own_rules: list[Rule], all_rules: list[Rule], transactions, matching_map) -> dict:
     """Rules of the dataset itself that never match, never win, or carry unused amounts,
-    plus review dates beyond the data and equal-priority ties across all rules.
+    plus review dates beyond the data, and equal-priority ties and catch-alls across all rules.
 
     Base rules are left out of the first three: a national baseline naturally has rules a
-    dataset never uses. Ties are reported for any rule, since they decide a result.
+    dataset never uses. Ties and catch-alls are reported for any rule, since they decide a
+    result wherever the rule comes from.
     """
     dates = [txn.date.date() for txn in transactions if txn.date]
     first, last = min(dates, default=None), max(dates, default=None)
@@ -197,6 +229,7 @@ def _rule_findings(own_rules: list[Rule], transactions, matching_map) -> dict:
         "unused_amounts": unused_amounts,
         "review_after_data": review_after_data,
         "priority_ties": priority_ties,
+        "catch_all": _catch_all_rules(all_rules),
     }
 
 
@@ -443,7 +476,7 @@ def build_doctor_report(run_dir: Path, budget_path: Optional[Path] = None) -> di
         "overrides": len(overrides),
         "to_review": _review_items(transactions, matching_map, overrides),
         "uncategorized": uncategorized,
-        "rules_findings": _rule_findings(own_rules, transactions, matching_map),
+        "rules_findings": _rule_findings(own_rules, engine.rules, transactions, matching_map),
         "override_findings": _override_findings(overrides, transactions),
         "input_findings": _input_findings(all_transactions, input_months),
         "output_findings": _output_findings(run_dir, final, input_months),
@@ -579,6 +612,15 @@ def _render_text_report(report: dict) -> str:
         "Equal-priority rules with different results (load order decides)",
         rules["priority_ties"],
         lambda i: [f"{i['winner']} over {i['loser']} at priority {i['priority']}: {i['transactions']} transaction(s)"],
+    )
+    section(
+        "Rules without an identifying filter above priority 1 (they match on priority alone)",
+        rules["catch_all"],
+        lambda i: [
+            f"{i['key']}  priority {i['priority']}"
+            + (f", {i['transaction_type']} only" if i["transaction_type"] else "")
+            + f"  ({i['source']})"
+        ],
     )
 
     overrides = report["override_findings"]
