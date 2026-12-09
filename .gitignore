@@ -35,6 +35,7 @@ miniconda/
 
 # IDE
 .vscode/
+*.code-workspace
 .idea/
 *.swp
 *.swo
