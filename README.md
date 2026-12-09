@@ -247,6 +247,9 @@ uv run python budget_report.py example --month 2025-03
 
 # Compare the same actuals against another budget file, e.g. a draft for next year
 uv run python budget_report.py example --budget budget-2027.json
+
+# The same figures as JSON, for skills and other tools
+uv run python budget_report.py example --month 2025-03 --json
 ```
 
 `--budget` replaces `<run_dir>/budget.json` for this run. A relative path is looked up from
@@ -267,6 +270,42 @@ The report has up to four parts:
   the latter is where a mistyped category surfaces.
 
 The file format is described under [Budget](#budget).
+
+#### Budget report as JSON
+
+`--json` prints every figure of the console report as one JSON object instead of tables.
+The layout is a contract, like the export columns: skills and later reports read it, so a
+field is not renamed, removed or given another meaning without raising `schema_version`.
+Adding a field needs no new version.
+
+- Signs are those of the console: positive means spending, and a variance is actual minus
+  target, so positive means over budget.
+- Amounts are rounded to cents, percentages to one decimal. A percentage without a base
+  (a target of zero) is `null`.
+- Most figures come as `{"month": {...}, "cumulated": {...}}`; `cumulated` covers the
+  months in `cumulated_months`.
+- A block that does not apply is `null`, never left out: `availability` and `consumption`
+  without an `income`. Lists that do not apply are empty.
+- Keys are English; budget keys, category names and group labels stay as in the budget
+  and the rules.
+- The output carries no timestamp, so the same data gives the same output.
+- Errors go to stderr with exit code 1, so stdout is either valid JSON or empty.
+
+| Field | Content |
+|---|---|
+| `schema_version` | `1` |
+| `run_dir`, `budget_file`, `categorized_files` | What was compared, as in the console header |
+| `month`, `cumulated_months` | The reported month (`YYYY-MM`) and the months the cumulated figures cover |
+| `availability` | Per period: `income_target`, `income_actual`, `reserved`, `free`, `budgeted`, `unplanned` |
+| `income_sources[]` | `source`, `planned` (false for income without a plan), `target` and `actual` per period |
+| `groups[]` | `group` (`fixed`, …, or `null` for spending without a line), `label`, `target` and `actual` per period |
+| `consumption` | Per period and for `target` and `actual`: `consumption`, `savings`, `income_minus_consumption`, `share_of_income_pct`, `savings_rate_pct` |
+| `reserves[]` | `name`, `group`, `category`, `subcategory`, `target` and `actual` per period, `pot` (balance), `yearly` |
+| `reserve_totals` | The reserves added up: `target` and `actual` per period, `pot`, `yearly` |
+| `lines[]` | `key`, `category`, `subcategory`, `group`, and per period `target`, `actual`, `variance`, `variance_pct` |
+| `line_totals` | The budget lines added up: per period `target`, `actual`, `variance` |
+| `unbudgeted[]` | `key`, `category`, `subcategory`, `actual` per period: spending without a line |
+| `without_actuals[]` | Budget keys without any actual in the cumulated months |
 
 ### Tests
 
@@ -328,7 +367,7 @@ explain_rule_match.py                 # CLI helper to explain rule matching per 
 doctor.py                             # CLI helper listing what in a dataset needs attention
 suggest_override_ids.py               # CLI helper for override ID remapping
 analyze_by_category.py                # Excel report generator
-budget_report.py                      # Budget vs. actual comparison (console)
+budget_report.py                      # Budget vs. actual comparison (console or JSON)
 tests/                                # Unit/integration-style tests for pipeline components
 ```
 

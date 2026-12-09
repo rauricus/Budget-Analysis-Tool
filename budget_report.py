@@ -268,6 +268,7 @@ class BudgetComparison:
     reserves: list = field(default_factory=list)
     availability: Optional[Availability] = None
     groups: list = field(default_factory=list)  # GroupTotal, in GROUPS order
+    cumulated_months: list = field(default_factory=list)  # the months the cumulated columns cover
 
     @property
     def line_totals(self) -> Totals:
@@ -722,6 +723,7 @@ def compare_budget_to_actuals(
         reserves=reserve_lines,
         availability=availability,
         groups=group_totals(lines, reserve_lines, unbudgeted),
+        cumulated_months=cumulated_months,
     )
 
 
@@ -966,6 +968,142 @@ def format_report(comparison: BudgetComparison, source_label: str) -> str:
     return "\n".join(out)
 
 
+# Version of the JSON layout below. Raise it when a field is renamed, removed or changes
+# meaning; adding a field does not need a new version.
+JSON_SCHEMA_VERSION = 1
+
+
+def _json_amount(value: float) -> float:
+    # Adding 0.0 turns a rounded -0.0 into 0.0, which json would print as "-0.0".
+    return round(value, 2) + 0.0
+
+
+def _json_pct(value: Optional[float]) -> Optional[float]:
+    return None if value is None else round(value, 1) + 0.0
+
+
+def _json_columns(item, variance: bool = False, variance_pct: bool = False) -> dict:
+    """The four report columns of *item* as {"month": {...}, "cumulated": {...}}."""
+    month = {"target": _json_amount(item.target), "actual": _json_amount(item.actual)}
+    cumulated = {"target": _json_amount(item.ytd_target), "actual": _json_amount(item.ytd_actual)}
+    if variance:
+        month["variance"] = _json_amount(item.variance)
+        cumulated["variance"] = _json_amount(item.ytd_variance)
+    if variance_pct:
+        month["variance_pct"] = _json_pct(item.variance_pct)
+        cumulated["variance_pct"] = _json_pct(item.ytd_variance_pct)
+    return {"month": month, "cumulated": cumulated}
+
+
+def _json_consumption(summary: Optional[ConsumptionSummary]) -> Optional[dict]:
+    if summary is None:
+        return None
+    measures = (
+        ("consumption", _columns(summary.consumption), _json_amount),
+        ("savings", _columns(summary.savings), _json_amount),
+        ("income_minus_consumption", _columns(summary.income_minus_consumption), _json_amount),
+        ("share_of_income_pct", _columns(summary.share_of_income), _json_pct),
+        ("savings_rate_pct", _columns(summary.savings_rate), _json_pct),
+    )
+    def cell(i: int) -> dict:
+        # Column order of _columns: month target, month actual, cumulated target, cumulated actual.
+        return {name: fmt(values[i]) for name, values, fmt in measures}
+
+    return {
+        "month": {"target": cell(0), "actual": cell(1)},
+        "cumulated": {"target": cell(2), "actual": cell(3)},
+    }
+
+
+def _json_availability(a: Optional[Availability]) -> Optional[dict]:
+    if a is None:
+        return None
+    return {
+        "month": {
+            "income_target": _json_amount(a.income_target),
+            "income_actual": _json_amount(a.income_actual),
+            "reserved": _json_amount(a.reserved),
+            "free": _json_amount(a.free),
+            "budgeted": _json_amount(a.budgeted),
+            "unplanned": _json_amount(a.unplanned),
+        },
+        "cumulated": {
+            "income_target": _json_amount(a.ytd_income_target),
+            "income_actual": _json_amount(a.ytd_income_actual),
+            "reserved": _json_amount(a.ytd_reserved),
+            "free": _json_amount(a.ytd_free),
+            "budgeted": _json_amount(a.ytd_budgeted),
+            "unplanned": _json_amount(a.ytd_unplanned),
+        },
+    }
+
+
+def _json_key(key: str) -> dict:
+    category, subcategory = split_budget_key(key)
+    return {"key": key, "category": category, "subcategory": subcategory}
+
+
+def comparison_to_dict(
+    comparison: BudgetComparison, run_dir: Path, budget_path: Path, file_count: int
+) -> dict:
+    """The comparison as the documented JSON layout (README, "Budget report as JSON").
+
+    Built field by field rather than with dataclasses.asdict, so that renaming an
+    internal field cannot change the layout others read. Every value comes from the
+    comparison; nothing is computed here beyond rounding.
+    """
+    a = comparison.availability
+    reserve_totals = comparison.reserve_totals
+    return {
+        "schema_version": JSON_SCHEMA_VERSION,
+        "run_dir": run_dir.as_posix(),
+        "budget_file": budget_path.name,
+        "categorized_files": file_count,
+        "month": comparison.month,
+        "cumulated_months": list(comparison.cumulated_months),
+        "availability": _json_availability(a),
+        "income_sources": [
+            {"source": s.source, "planned": s.planned, **_json_columns(s)}
+            for s in (a.sources if a else [])
+        ],
+        "groups": [
+            {"group": g.group, "label": g.label, **_json_columns(g)} for g in comparison.groups
+        ],
+        "consumption": _json_consumption(comparison.consumption_summary),
+        "reserves": [
+            {
+                "name": r.name,
+                "group": r.group,
+                "category": r.category,
+                "subcategory": r.subcategory,
+                **_json_columns(r),
+                "pot": _json_amount(r.balance),
+                "yearly": _json_amount(r.yearly_amount),
+            }
+            for r in comparison.reserves
+        ],
+        "reserve_totals": {
+            **_json_columns(reserve_totals),
+            "pot": _json_amount(reserve_totals.balance),
+            "yearly": _json_amount(reserve_totals.yearly_amount),
+        },
+        "lines": [
+            {**_json_key(l.category), "group": l.group, **_json_columns(l, variance=True, variance_pct=True)}
+            for l in comparison.lines
+        ],
+        "line_totals": _json_columns(comparison.line_totals, variance=True),
+        "unbudgeted": [
+            {
+                **_json_key(key),
+                "month": {"actual": _json_amount(actual)},
+                "cumulated": {"actual": _json_amount(ytd_actual)},
+            }
+            for key, actual, ytd_actual in comparison.unbudgeted
+        ],
+        "without_actuals": list(comparison.without_actuals),
+    }
+
+
 def resolve_budget_path(run_dir: Path, budget_arg: Optional[str]) -> Path:
     """The budget file to compare against.
 
@@ -1003,42 +1141,54 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "directory first, then inside the dataset directory."
         ),
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "Print the figures as JSON instead of tables (layout: README, "
+            "'Budget report as JSON'). Errors then go to stderr, so stdout is "
+            "either valid JSON or empty."
+        ),
+    )
     args = parser.parse_args(argv)
+
+    def fail(message: str) -> int:
+        print(f"❌ {message}", file=sys.stderr if args.json else sys.stdout)
+        return 1
 
     try:
         run_dir = _resolve_run_directory(args.run_dir)
     except FileNotFoundError as e:
-        print(f"❌ {e}")
-        return 1
+        return fail(str(e))
 
     budget_path = resolve_budget_path(run_dir, args.budget)
     if not budget_path.is_file():
-        print(f"❌ Budget file not found: {budget_path}")
-        return 1
+        return fail(f"Budget file not found: {budget_path}")
 
     try:
         budget = load_budget(budget_path)
     except (ValueError, json.JSONDecodeError) as e:
-        print(f"❌ {e}")
-        return 1
+        return fail(str(e))
 
     try:
         df, file_count = load_dataset_categorized_csvs(run_dir)
         months = load_months_metadata(run_dir)
     except Exception as e:
-        print(f"❌ {e}")
-        return 1
+        return fail(str(e))
 
     if not months:
-        print(f"❌ No months recorded in {run_dir / 'metadata' / 'months.json'}")
-        return 1
+        return fail(f"No months recorded in {run_dir / 'metadata' / 'months.json'}")
 
     month = args.month or months[-1]
     try:
         comparison = compare_budget_to_actuals(df, budget, months, month)
     except ValueError as e:
-        print(f"❌ {e}")
-        return 1
+        return fail(str(e))
+
+    if args.json:
+        report = comparison_to_dict(comparison, run_dir, budget_path, file_count)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
 
     source_label = (
         f"{run_dir} ({file_count} categorized file(s)), Budget: {budget_path.name}"

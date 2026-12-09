@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from budget_report import (
     assign_reserves,
     compare_budget_to_actuals,
+    comparison_to_dict,
     consumption,
     format_report,
     income_sources,
@@ -879,3 +881,87 @@ class TestCli:
     def test_missing_budget_file_exits_with_an_error(self, capsys):
         assert main(["reference"]) == 1
         assert "Budget file not found" in capsys.readouterr().out
+
+
+def _json_report(df, budget, month="2025-01") -> dict:
+    comparison = compare_budget_to_actuals(df, budget, MONTHS, month)
+    return comparison_to_dict(comparison, Path("data/test"), Path("budget.json"), 1)
+
+
+class TestJson:
+    def _example(self, capsys, month="2025-03") -> dict:
+        assert main(["example", "--month", month, "--json"]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    def test_example_figures_match_the_console(self, capsys):
+        report = self._example(capsys)
+
+        assert report["schema_version"] == 1
+        assert (report["run_dir"], report["budget_file"], report["categorized_files"]) == (
+            "data/example", "budget.json", 4)
+        assert report["month"] == "2025-03"
+        assert report["cumulated_months"] == ["2025-01", "2025-02", "2025-03"]
+        assert report["availability"]["month"]["income_actual"] == 5700.0
+        assert report["availability"]["cumulated"]["unplanned"] == 2935.0
+
+        gastro = next(l for l in report["lines"] if l["key"] == "Freizeit / Gastronomie")
+        assert (gastro["category"], gastro["subcategory"], gastro["group"]) == (
+            "Freizeit", "Gastronomie", "discretionary")
+        assert gastro["month"] == {"target": 100.0, "actual": 150.5, "variance": 50.5, "variance_pct": 50.5}
+        assert gastro["cumulated"]["variance_pct"] == -40.7
+
+        assert report["consumption"]["cumulated"]["actual"]["consumption"] == 5268.96
+        assert report["consumption"]["month"]["target"]["share_of_income_pct"] == 73.3
+        assert report["groups"][-1] == {
+            "group": None, "label": "Ohne Budgetzeile",
+            "month": {"target": 0.0, "actual": 12.4}, "cumulated": {"target": 0.0, "actual": -10.3},
+        }
+        kk = next(r for r in report["reserves"] if r["name"] == "Krankenkasse")
+        assert (kk["pot"], kk["yearly"]) == (2610.5, 3600.0)
+        assert report["line_totals"]["cumulated"]["variance"] == -1800.24
+        assert report["without_actuals"] == ["Freizeit / Sport"]
+
+    @pytest.mark.parametrize("month", ["2025-01", "2025-02", "2025-03", "2025-04"])
+    def test_example_figures_add_up(self, capsys, month):
+        report = self._example(capsys, month)
+
+        for period in ("month", "cumulated"):
+            a = report["availability"][period]
+            assert a["free"] == pytest.approx(a["income_target"] - a["reserved"], abs=0.01)
+            assert a["unplanned"] == pytest.approx(a["free"] - a["budgeted"], abs=0.01)
+            for field in ("target", "actual", "variance"):
+                assert report["line_totals"][period][field] == pytest.approx(
+                    sum(l[period][field] for l in report["lines"]), abs=0.01)
+            c = report["consumption"][period]["actual"]
+            assert c["income_minus_consumption"] == pytest.approx(
+                a["income_actual"] - c["consumption"], abs=0.01)
+        assert report["reserve_totals"]["pot"] == pytest.approx(
+            sum(r["pot"] for r in report["reserves"]), abs=0.01)
+
+    def test_budget_without_income_has_null_blocks(self):
+        report = _json_report(_rows(), _budget(lines={"Wohnen": _line("fixed")}))
+
+        assert report["availability"] is None
+        assert report["consumption"] is None
+        assert report["income_sources"] == []
+        assert report["reserves"] == []
+        assert report["reserve_totals"]["pot"] == 0.0
+
+    def test_variance_pct_is_null_without_a_target(self):
+        df = _rows(("2025-01", "Expense", "Wohnen", 50.0, 0.0))
+        line = _json_report(df, _budget(lines={"Wohnen": _line("fixed", 0.0)}))["lines"][0]
+        assert line["month"]["variance_pct"] is None
+        assert line["cumulated"]["variance_pct"] is None
+
+    def test_amounts_are_rounded_without_negative_zero(self):
+        df = _rows(("2025-01", "Expense", "Wohnen", 99.999, 0.0))
+        report = _json_report(df, _budget(lines={"Wohnen": _line("fixed", 100.0)}))
+
+        assert report["lines"][0]["month"]["actual"] == 100.0
+        assert "-0.0" not in json.dumps(report)
+
+    def test_unknown_month_leaves_stdout_empty(self, capsys):
+        assert main(["example", "--month", "2025-12", "--json"]) == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "not part of this dataset" in captured.err

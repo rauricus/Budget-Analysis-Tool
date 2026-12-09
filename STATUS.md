@@ -14,7 +14,7 @@ What the tool does today and where its known limits are. Next steps: [ROADMAP.md
 | Diagnostics | `--debug` pipeline output, `explain_rule_match.py` per transaction, `doctor.py` per dataset (overlapping or missing input, stale output, review questions on rules with the remainder of a split, dead, shadowed and tied rules, rules without an identifying filter above priority 1, unused amounts, overrides that no longer fit, budget entries no rule produces, months with income well above plan) |
 | Export | 20-column categorized CSV per input file |
 | Analysis | Excel report: summary, overviews, per-month category and subcategory tables, all transactions filterable, top payees per subcategory. Static figures, reconciled against the transactions, with a check row per table |
-| Budget | `budget.json` with planned income (one figure or per source: wage, Familienzulage, bonus), reserves (pots) and budget lines per category or subcategory, each in a fixed group; `budget_report.py` compares one month and the cumulated period on the console, with group subtotals, consumption and savings rate |
+| Budget | `budget.json` with planned income (one figure or per source: wage, Familienzulage, bonus), reserves (pots) and budget lines per category or subcategory, each in a fixed group; `budget_report.py` compares one month and the cumulated period on the console or as versioned JSON, with group subtotals, consumption and savings rate |
 | Tests | 20 modules, independent of `data/reference` and private data |
 
 Rule sets: 71 baseline rules in `data/reference`, split by topic into `rules.json` and

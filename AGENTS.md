@@ -43,6 +43,7 @@ uv run python doctor.py example                               # what needs atten
 uv run python suggest_override_ids.py example                 # after an ID registry reset
 uv run python analyze_by_category.py example                  # Excel report
 uv run python budget_report.py example --month 2025-03        # budget vs. actual
+uv run python budget_report.py example --json                 # the same figures as JSON
 ```
 
 `--debug` on the pipeline is the primary diagnostic: it prints one line per source row with
@@ -74,7 +75,7 @@ The pipeline is a straight line, with no shared state beyond the dataset directo
   → TransactionOverrides.apply        per-ID corrections, drops hidden rows
   → ExportHandler.export_csv          20-column CSV
 <run_dir>/output/*.categorized.csv → analyze_by_category.py → dataset.analysis.xlsx
-<run_dir>/output/*.categorized.csv + budget.json → budget_report.py → console
+<run_dir>/output/*.categorized.csv + budget.json → budget_report.py → console or JSON
 ```
 
 Entry points live at the repository root, the library under `src/`:
@@ -86,7 +87,7 @@ Entry points live at the repository root, the library under `src/`:
 | `doctor.py` | dataset-wide findings (reviews, dead rules, suspicious overrides), text or `--json`, read-only |
 | `suggest_override_ids.py` | old→new ID suggestions after a registry reset |
 | `analyze_by_category.py` | Excel report (summary, overviews, category, subcategory, transactions, top payees); owns `spending_rows` |
-| `budget_report.py` | `budget.json` loading and validation, reserves, availability and budget vs. actual on the console |
+| `budget_report.py` | `budget.json` loading and validation, reserves, availability and budget vs. actual; every figure is a field or property of `BudgetComparison`, which the console table and `--json` both only render |
 | `src/import_handler.py` | CSV reading, header detection, per-row error reporting |
 | `src/transaction_parser.py` | row → `Transaction`, PostFinance amount/date formats |
 | `src/notification/` | parser interface, registry facade, one parser per service |
@@ -177,7 +178,10 @@ These are the things a change must not quietly break.
    application no test could verify it (openpyxl stores no calculated values).
 6. **The export column list is a contract.** `analyze_by_category.py` reads the categorized
    CSVs back and requires `Category`, `Subcategory`, `Credit in CHF`, `Debit in CHF`;
-   the export is `;`-separated with `dd.mm.yyyy` dates.
+   the export is `;`-separated with `dd.mm.yyyy` dates. The same holds for the layout of
+   `budget_report.py --json` (README, "Budget report as JSON"), which skills read: a
+   renamed, removed or redefined field raises `JSON_SCHEMA_VERSION`. A new figure goes into
+   `BudgetComparison` first, so the console and the JSON cannot disagree.
 
 ## Traps
 

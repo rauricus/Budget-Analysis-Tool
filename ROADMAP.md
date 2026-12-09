@@ -131,9 +131,11 @@ offline; the skill runs in the agent session.
 The report without the analysis is the MVP; the skill follows once the `report.json`
 format has settled.
 
-`monthly-budget-review` is the manual precursor: it reads the console output of the tools and
-writes a markdown review next to the data. This idea replaces its reading of console text with
-`report.json` and adds the printable page.
+`monthly-budget-review` is the manual precursor: it reads the figures of `budget_report.py
+--json` and `doctor.py --json` and writes a markdown review next to the data. The first step
+is done: the budget report's figures are properties of `BudgetComparison`, and the console
+table and the versioned JSON both only render them. What remains is `report.json` as one file
+combining both tools, a series per month for the charts, and the printable page.
 
 ### B. Declarative year planning and generated rules/budget
 

@@ -24,16 +24,24 @@ Prerequisites:
 1. **Gate**: Run `uv run python doctor.py [dataset]`. If it shows stale output, uncategorized
    bookings or open `To review` items, stop and continue with `import-new-month`: a variance
    review on unfinished categorization misleads.
-2. **Run the report**: `uv run python budget_report.py [dataset] [--budget FILE] [--month YYYY-MM]`.
-   Without `--month` it reports the dataset's last month. Save the console output of both tools as
-   text files in `<run_dir>/review-YYYY-MM-DD/werkzeuge/` (today's date). On `data/example`,
-   write that folder to a scratch directory instead: the example dataset is committed.
-3. **Read it in print order**: the availability block (income, reserves, freely distributable,
-   budgeted, unallocated), income by source, group totals with consumption and savings rate,
-   reserves (pot and year), then the per-category lines. The month alone swings with bonus
-   months, yearly bills and reserves that accrue linearly; the cumulated columns decide.
-4. **Classify each notable deviation**. Notable means a cumulated deviation above 10 % of the
-   cumulated target and above 100, unless the user names another threshold. Each one is:
+2. **Run the reports** into `<run_dir>/review-YYYY-MM-DD/werkzeuge/` (today's date). On
+   `data/example`, write that folder to a scratch directory instead: the example dataset is
+   committed.
+   - `uv run python budget_report.py [dataset] [--budget FILE] [--month YYYY-MM] --json > budget.json`
+   - `uv run python doctor.py [dataset] --json > doctor.json`
+   - the same two commands without `--json`, as `budget.txt` and `doctor.txt`, for a human reader.
+
+   Without `--month` the budget report covers the dataset's last month. The JSON layout is
+   described in README.md under "Budget report as JSON"; stop if its `schema_version` is not 1.
+   Take every figure from the JSON files, never from the text tables.
+3. **Read `budget.json` in this order**: `availability` (income, reserves, freely
+   distributable, budgeted, unplanned), `income_sources`, `groups` and `consumption` (consumption,
+   share of income, savings rate), `reserves` (`pot`, `yearly`), then `lines`. The month alone
+   swings with bonus months, yearly bills and reserves that accrue linearly; the `cumulated`
+   figures decide.
+4. **Classify each notable deviation**. Notable means a line whose `cumulated.variance_pct` is
+   beyond ±10 and whose `cumulated.variance` is beyond ±100, unless the user names another
+   threshold. Each one is:
    - *timing*: a yearly item, a bonus month, a pot not yet due;
    - *one-off*: name the largest bookings behind it, taken from `output/*.categorized.csv`
      for that category and subcategory, with their `TX-` IDs;
@@ -63,7 +71,7 @@ Prerequisites:
 
 Rules:
 
-- Every figure comes from the tool output or the categorized CSVs. A derived number (run rate,
+- Every figure comes from `budget.json`, `doctor.json` or the categorized CSVs. A derived number (run rate,
   amount per remaining month) is marked as derived and shows its inputs.
 - Never edit a budget file, rule or override, and never move a review date. This skill proposes.
 - A dataset's `review-*` folder belongs to that dataset's repository. Keep CHF figures and
